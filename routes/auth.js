@@ -44,6 +44,33 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Forgot password - verify phone + siteName, then set new password
+// (no email/SMS in this app, so siteName acts as a simple identity check)
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const { phone, siteName, newPassword } = req.body;
+    if (!phone || !siteName || !newPassword) {
+      return res.status(400).json({ message: 'Phone, site name and new password are required' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
+
+    const user = await User.findOne({ phone });
+    if (!user) return res.status(400).json({ message: 'Phone number not found' });
+
+    if (user.siteName.trim().toLowerCase() !== siteName.trim().toLowerCase()) {
+      return res.status(400).json({ message: 'Site name does not match this account' });
+    }
+
+    user.password = newPassword;
+    await user.save();
+    res.json({ message: 'Password reset successfully. Please login.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 // Get profile
 router.get('/me', auth, async (req, res) => {
   res.json(req.user);
